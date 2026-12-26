@@ -1,0 +1,5 @@
+from RattleGenerated.Prelude use ℕ, ℤ, ◌<◌, ◌<ℤ◌, ◌≡◌, ◌⊎◌
+
+-- The item at `i` with score `a` comes before the item at `j` with score `b`.
+abbrev pub Before : ℤ → ℕ → ℤ → ℕ → Type 0
+Before a i b j = (b <ℤ a) ⊎ ((a ≡ b) × (i < j))

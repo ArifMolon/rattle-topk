@@ -1,0 +1,10 @@
+#![targets("x86_64-linux")]
+
+/// Whether the item at `i` with score `a` comes before the item at `j` with score `b`.
+/// The larger score comes first, and between equal scores the lower index.
+#[total]
+pub fn comes_before(a: i64, i: usize, b: i64, j: usize) -> bool
+    ensures { result ≡ true ↔ specs.Before a i b j }
+{
+    if a == b { i < j } else { a > b }
+}
