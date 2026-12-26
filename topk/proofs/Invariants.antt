@@ -1,0 +1,21 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.topk.crate.given use place-given, top_k-given
+from Rattle.topk.crate.proofs.Step use Kept
+from Rattle.topk.specs use at, entry
+from RattleGenerated.Prelude use length, ℕ, ◌-◌, ◌<◌, ◌≤◌, ◌≤ℤ◌
+
+abbrev pub place {𝓁} : place-given {𝓁, _}
+place = record {
+  loop-at = λ now. (now.at ≤ length now.kept.now)
+      × ((p : ℕ) → p < now.at → at now.scores.now now.new ≤ℤ at now.scores.now (entry now.kept.now p));
+  loop-at-measure = λ now. length now.kept - now.at;
+}
+
+abbrev pub top_k {𝓁} : top_k-given {𝓁, _}
+top_k = record {
+  loop-new = λ now. (now.new ≤ length now.scores.now)
+      × Kept now.k now.new (at now.scores.now) now.kept;
+  loop-new-measure = λ now. length now.scores - now.new;
+}

@@ -1,0 +1,38 @@
+-- What `TopK` accepts and refuses, on small lists. A contract can be too weak and still prove, so
+-- these pin the spec itself, whatever the code does.
+from RattleGenerated.Prelude use [], inl, inr, ℕ, ℤ, ◌<◌, ◌<ℤ◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.topk.specs use Before, Precedes, TopK, at, entry
+from RattleIntegers.Integer use pos
+
+-- Of 5, 9, 9, 7 the top 2 are items 1 and 2, in that order.
+pub accepts : TopK 2 4 (at [ pos 5, pos 9, pos 9, pos 7 ]) [ 1, 2 ]
+accepts = record {
+  size = omega;
+  valid = λ p below. grind;
+  distinct = λ p q less below. grind;
+  ordered = λ p q less below. grind;
+  best = λ i below out p inside. grind (out 0, out 1);
+}
+
+-- It refuses the first two items.
+pub refuses-first : TopK 2 4 (at [ pos 5, pos 9, pos 9, pos 7 ]) [ 0, 1 ] → ⊥
+refuses-first top = grind (auto, top.ordered 0 1 omega omega)
+
+-- Nor the right set in the wrong order, since the tie goes to the lower index.
+pub refuses-order : TopK 2 4 (at [ pos 5, pos 9, pos 9, pos 7 ]) [ 2, 1 ] → ⊥
+refuses-order top = grind (auto, top.ordered 0 1 omega omega)
+
+-- Nor an ordered list that leaves out a better item.
+pub refuses-worse : TopK 2 4 (at [ pos 5, pos 9, pos 9, pos 7 ]) [ 1, 3 ] → ⊥
+refuses-worse top = grind (auto, top.best 2 omega (λ p below. grind) 1 omega)
+
+-- Nor one entry too few, one twice, or one that is no item.
+pub refuses-short : TopK 2 4 (at [ pos 5, pos 9, pos 9, pos 7 ]) [ 1 ] → ⊥
+refuses-short top = grind (top.size)
+
+pub refuses-twice : TopK 2 4 (at [ pos 5, pos 9, pos 9, pos 7 ]) [ 1, 1 ] → ⊥
+refuses-twice top = grind (top.distinct 0 1 omega omega)
+
+pub refuses-stranger : TopK 2 1 (at [ pos 5 ]) [ 7 ] → ⊥
+refuses-stranger top = grind (top.valid 0 omega)

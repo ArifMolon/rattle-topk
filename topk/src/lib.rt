@@ -1,10 +1,41 @@
+//! The top k of a list of scores, by one plain loop. The larger score is nearer.
+
 #![targets("x86_64-linux")]
 
-/// Whether the item at `i` with score `a` comes before the item at `j` with score `b`.
-/// The larger score comes first, and between equal scores the lower index.
+/// Where the item `scores[new]` goes among `kept`: after every score that is at least as large.
 #[total]
-pub fn comes_before(a: i64, i: usize, b: i64, j: usize) -> bool
-    ensures { result ≡ true ↔ specs.Before a i b j }
+fn place(scores: &[i64], kept: &[usize], new: usize) -> usize
+    requires has_new { new < length scores.now }
+    requires valid { (p : ℕ) → p < length kept.now → specs.entry kept.now p < length scores.now }
+    ensures inside { result ≤ length kept.now }
+    ensures before { (p : ℕ) → p < result → specs.at scores.now new ≤ℤ specs.at scores.now (specs.entry kept.now p) }
+    ensures after { result < length kept.now → specs.at scores.now (specs.entry kept.now result) <ℤ specs.at scores.now new }
 {
-    if a == b { i < j } else { a > b }
+    let score = scores[new];
+    let mut at = 0;
+    while at < kept.len() {
+        if scores[kept[at]] < score {
+            return at;
+        }
+        at += 1;
+    }
+    at
+}
+
+/// The indices of the `k` largest scores, best first. Between equal scores the lower index is first.
+#[total]
+pub fn top_k(scores: &[i64], k: usize) -> Vec<usize>
+    ensures { specs.TopK k (length scores.now) (specs.at scores.now) result }
+{
+    let mut kept: Vec<usize> = Vec::new();
+    let mut new = 0;
+    while new < scores.len() {
+        let at = place(scores, &kept, new);
+        kept.insert(at, new);
+        if kept.len() > k {
+            kept.pop();
+        }
+        new += 1;
+    }
+    kept
 }

@@ -1,14 +1,14 @@
 -- Adding one item to the top k of those before it.
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
-    List, [], cond, drop, false, inl, inr, length, max, min, refl, take, true, ℕ, ℤ, ◌++◌, ◌+◌, ◌-◌, ◌<◌,
+    List, Some, [], drop, inl, inr, length, max, min, take, ℕ, ℤ, ◌++◌, ◌+◌, ◌-◌, ◌<◌,
     ◌<ℤ◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌⊎◌
 from Rattle.core.specs.Lemmas.Auto use auto
 from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
 from Rattle.topk.specs use Before, Precedes, TopK, entry
 from RattleIntegers.Proofs.Integer use integers
 from native.List use
-    get_or, get_or-append, get_or-append_right, get_or-drop, get_or-take, length-append, length-drop,
+    get_elem?, get_or, get_or-append, get_or-append_right, get_or-drop, get_or-take, length-append, length-drop,
     length-take, length-take_of_le
 from std.Path use ap, subst, sym, ◌∙◌
 
@@ -269,3 +269,9 @@ start k score = record {
   };
   full = λ i below. absurd (omega below);
 }
+
+-- What an index reads.
+pub read : {A : Type 0} (list : List A) (n : ℕ) (d x : A) → get_elem? list n ≡ Some x → get_or list n d ≡ x
+read [] n d x found = absurd (grind only found)
+read (y ∷ rest) zero d x found = grind only found
+read (y ∷ rest) (suc n) d x found = read rest n d x found

@@ -1,5 +1,84 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+from Rattle.topk.crate.needs use
+    place-in_bounds-scores-2-goal, place-loop-at-preserved-goal,
+    place-returns-then-scores-score-clause-after-goal, top_k-loop-new-preserved-goal
+from Rattle.topk.crate.proofs.Step use Kept, Place, inserted, inserted-length, read, step-fits, step-pops
+from Rattle.topk.specs use at, entry
+from RattleGenerated.Prelude use inl, inr, length, take, ℕ, ℤ, ◌+◌, ◌-◌, ◌<◌, ◌<ℤ◌, ◌≡◌, ◌≤◌, ◌≤ℤ◌, ◌⊎◌
+from RattleIntegers.Integer use pos
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub mod Examples
 pub mod Step
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub place-in_bounds-scores-2 {𝓁} : place-in_bounds-scores-2-goal {𝓁}
+place-in_bounds-scores-2 known =
+    let here = read known.args.kept.now known.loop-at.at 0 known.element-kept.value known.element-kept.is in
+    let below : known.loop-at.at < length known.args.kept.now = omega (known.loop-at-test.is, known.len.ensures.value) in
+    omega (here, known.requires.valid known.loop-at.at below)
+
+pub place-returns-then-scores-score-clause-after {𝓁} : place-returns-then-scores-score-clause-after-goal {𝓁}
+place-returns-then-scores-score-clause-after known _ =
+    let scores = known.args.scores.now in
+    let here = read known.args.kept.now known.loop-at.at 0 known.element-kept.value known.element-kept.is in
+    let old = read scores known.element-kept.value (pos 0) known.element-scores-2.value known.element-scores-2.is in
+    let new = read scores known.args.new (pos 0) known.element-scores.value known.element-scores.is in
+    subst (λ s. s <ℤ at scores known.args.new) (sym (ap (at scores) here ∙ old))
+      (subst (λ s. known.element-scores-2.value <ℤ s) (sym new) known.if-scores-score.is)
+
+pub place-loop-at-preserved {𝓁} : place-loop-at-preserved-goal {𝓁}
+place-loop-at-preserved known =
+    let scores = known.args.scores.now in
+    let kept = known.args.kept.now in
+    let here = read kept known.loop-at.at 0 known.element-kept.value known.element-kept.is in
+    let old = read scores known.element-kept.value (pos 0) known.element-scores-2.value known.element-scores-2.is in
+    let new = read scores known.args.new (pos 0) known.element-scores.value known.element-scores.is in
+    let this : at scores known.args.new ≤ℤ at scores (entry kept known.loop-at.at) =
+        subst (λ s. at scores known.args.new ≤ℤ s) (sym (ap (at scores) here ∙ old))
+          (subst (λ s. s ≤ℤ known.element-scores-2.value) (sym new) known.if-scores-score.is) in
+    ( omega (known.at.is, known.loop-at-test.is, known.len.ensures.value)
+    , λ p below.
+        let cases : (p < known.loop-at.at) ⊎ (known.loop-at.at ≡ p) = omega (below, known.at.is) in
+        elim cases [
+          | inl earlier ↦ known.loop-at.invariant.1 p earlier
+          | inr last ↦ subst (λ n. at scores known.args.new ≤ℤ at scores (entry kept n)) last this
+        ])
+
+pub top_k-loop-new-preserved {𝓁} : top_k-loop-new-preserved-goal {𝓁}
+top_k-loop-new-preserved known =
+    let old = known.loop-new.kept in
+    let score = at known.args.scores.now in
+    let was = known.loop-new.invariant.1 in
+    let place = known.place-at.ensures in
+    let same : known.deref.result.now ≡ old = grind (known.deref.ensures.value) in
+    let new = known.loop-new.new in
+    let there = known.place-at.result in
+    let list = inserted new there old in
+    let found : Place new there score old = record {
+          inside = subst (λ l. there ≤ length l) same place.inside;
+          before = subst (λ l. (p : ℕ) → p < there → score new ≤ℤ score (entry l p)) same place.before;
+          after = subst (λ l. there < length l → score (entry l there) <ℤ score new) same place.after;
+        } in
+    let long = inserted-length new there old found.inside in
+    let made : known.borrow-insert.new ≡ list = known.insert.ensures.value in
+    let count : known.len-2.result ≡ length list = known.len-2.ensures.value ∙ ap length made in
+    let next : new + 1 ≡ known.new.result = sym known.new.is in
+    ( omega (known.new.is, known.loop-new-test.is, known.len.ensures.value)
+    , subst (λ n. Kept known.args.k n score known.if-len-k.kept) next
+        (elim known.if-len-k.branch [
+          | inl way ↦
+              let all : length old ≡ known.args.k =
+                  omega (count, long, way.if-len-k.is, was.top.size) in
+              let cut : way.borrow-pop.new ≡ take known.args.k list =
+                  way.pop.ensures.rest
+                  ∙ ap (λ l. take (length l - 1) l) made
+                  ∙ ap (λ n. take n list) (omega (long, all)) in
+              subst (Kept known.args.k (new + 1) score) (sym (way.kept-is ∙ cut))
+                (step-pops known.args.k new there score old was found all)
+          | inr way ↦
+              subst (Kept known.args.k (new + 1) score) (sym (way.kept-is ∙ made))
+                (step-fits known.args.k new there score old was found (omega (count, way.if-len-k.is)))
+        ]))
