@@ -2,7 +2,7 @@
 -- these pin the spec itself, whatever the code does.
 from RattleGenerated.Prelude use [], inl, inr, ℕ, ℤ, ◌<◌, ◌<ℤ◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
 from Rattle.core.specs.Lemmas.Auto use auto
-from Rattle.topk.specs use TopK, at, dot, row
+from Rattle.topk.specs use TopK, at, dot, nearness, row
 from RattleIntegers.Integer use negsuc, pos
 from std.Path use refl
 
@@ -16,7 +16,47 @@ accepts = record {
   best = λ i below out p inside. grind (out 0, out 1);
 }
 
--- It refuses the first two items.
+-- With k = 0 nothing is kept.
+pub accepts-none : TopK 0 2 (at [ pos 5, pos 9 ]) []
+accepts-none = record {
+  size = omega;
+  valid = λ p below. absurd omega;
+  distinct = λ p q less below. absurd omega;
+  ordered = λ p q less below. absurd omega;
+  best = λ i below out p inside. absurd omega;
+}
+
+-- Nor is anything when there are no items.
+pub accepts-empty : TopK 3 0 (at []) []
+accepts-empty = record {
+  size = omega;
+  valid = λ p below. absurd omega;
+  distinct = λ p q less below. absurd omega;
+  ordered = λ p q less below. absurd omega;
+  best = λ i below out p inside. absurd omega;
+}
+
+-- With k larger than the number of items, all are kept, in order.
+pub accepts-all : TopK 5 2 (at [ pos 5, pos 9 ]) [ 1, 0 ]
+accepts-all = record {
+  size = omega;
+  valid = λ p below. grind;
+  distinct = λ p q less below. grind;
+  ordered = λ p q less below. grind;
+  best = λ i below out p inside. grind (out 0, out 1);
+}
+
+-- When all scores are equal, the lowest indices are kept.
+pub accepts-ties : TopK 2 3 (at [ pos 7, pos 7, pos 7 ]) [ 0, 1 ]
+accepts-ties = record {
+  size = omega;
+  valid = λ p below. grind;
+  distinct = λ p q less below. grind;
+  ordered = λ p q less below. grind;
+  best = λ i below out p inside. grind (out 0, out 1);
+}
+
+-- Of 5, 9, 9, 7 it refuses the first two items.
 pub refuses-first : TopK 2 4 (at [ pos 5, pos 9, pos 9, pos 7 ]) [ 0, 1 ] → ⊥
 refuses-first top = grind (auto, top.ordered 0 1 omega omega)
 
@@ -45,3 +85,7 @@ multiplies = refl
 -- Vector 1 of three with two numbers each
 pub picks-row : row 2 [ pos 1, pos 2, pos 3, pos 4, pos 5, pos 6 ] 1 ≡ [ pos 3, pos 4 ]
 picks-row = refl
+
+-- For the query 1, the vectors 5 and 9 have the scores 5 and 9, so vector 0 is not the nearest.
+pub refuses-farther : TopK 1 2 (nearness [ pos 1 ] [ pos 5, pos 9 ]) [ 0 ] → ⊥
+refuses-farther top = grind (auto, top.best 1 omega (λ p below. grind) 0 omega)
