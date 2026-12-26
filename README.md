@@ -38,7 +38,7 @@ The claims are the `requires` and `ensures` in [`topk/src/lib.rt`](topk/src/lib.
 
 The whole crate is `#![total]`: every function ends and never panics. As in all of Rattle, running out of stack or heap still aborts.
 
-`top_k` compares each score with up to k kept ones, so it takes about n * k steps.
+`top_k` compares each score with up to k kept ones, so it takes about n * k steps. Its speed was not measured, and there is no SIMD version.
 
 ## Checks
 
@@ -49,3 +49,7 @@ checks/mutants.sh   # breaks the code in 13 ways, and checks that the build refu
 A refusal means "not proved by the proofs in the repo", not "proved wrong". A correct body can be refused too, when a handwritten proof no longer fits it.
 
 `topk/proofs/Examples.antt` pins what `TopK` accepts and refuses on small lists. It also shows what is wrong with two of the 13: `search-same` gives an answer that `TopK` refuses, and `search-late`, when there is at least one vector, reads past the end of the vectors.
+
+## License
+
+Apache-2.0, the same as Rattle. See [LICENSE](LICENSE).
