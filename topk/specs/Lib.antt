@@ -1,6 +1,6 @@
 -- What "the top k" means, however a score is computed.
 from RattleGenerated.Prelude use
-    List, [], length, min, ℕ, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌<◌, ◌<ℤ◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+    List, [], drop, length, min, take, ℕ, ℤ, ◌*◌, ◌*ℤ◌, ◌+ℤ◌, ◌<◌, ◌<ℤ◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
 from RattleIntegers.Integer use pos
 from native.List use get_or
 
@@ -40,3 +40,11 @@ abbrev pub dot : List ℤ → List ℤ → ℤ
 dot [] _ = pos 0
 dot (_ ∷ _) [] = pos 0
 dot (x ∷ xs) (y ∷ ys) = x *ℤ y +ℤ dot xs ys
+
+-- The vector number `i`, when vectors of `size` numbers are stored one after the other.
+abbrev pub row : ℕ → List ℤ → ℕ → List ℤ
+row size vectors i = take size (drop (i * size) vectors)
+
+-- How near the vector number `i` is to the query.
+abbrev pub nearness : List ℤ → List ℤ → ℕ → ℤ
+nearness query vectors i = dot query (row (length query) vectors i)

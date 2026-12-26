@@ -4,13 +4,15 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 from Rattle.topk.crate.needs use
     dot_i8-loop-i-preserved-goal,
     place-in_bounds-scores-2-goal, place-loop-at-preserved-goal,
-    place-returns-then-scores-score-clause-after-goal, top_k-loop-new-preserved-goal
+    place-returns-then-scores-score-clause-after-goal, search-loop-i-preserved-goal,
+    top_k-loop-new-preserved-goal
 from Rattle.topk.crate.proofs.Dot use Small, Within, dot-next, sum-within
 from Rattle.topk.crate.proofs.Step use Kept, Place, inserted, inserted-length, read, step-fits, step-pops
-from Rattle.topk.specs use at, dot, entry
+from Rattle.topk.specs use at, dot, entry, nearness, row
 from RattleGenerated.Prelude use
-    drop, inl, inr, length, take, ℕ, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌+◌, ◌-◌, ◌<◌, ◌<ℤ◌, ◌≡◌, ◌≤◌, ◌≤ℤ◌, ◌⊎◌
+    [], drop, inl, inr, length, take, ℕ, ℤ, ◌*◌, ◌*ℤ◌, ◌+ℤ◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌<ℤ◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌≤ℤ◌, ◌⊎◌
 from RattleIntegers.Integer use pos
+from native.List use drop-take, get_or, get_or-append, get_or-append_right, length-append
 from std.Path use ap, subst, sym, ◌∙◌
 
 pub mod Dot
@@ -107,3 +109,36 @@ dot_i8-loop-i-preserved known =
     , subst (λ n. Within n known.total.result) next
         (subst (Within (i + 1)) (sym sum)
           (sum-within i known.loop-i.total x y known.loop-i.invariant.2 small_x small_y)))
+
+pub search-loop-i-preserved {𝓁} : search-loop-i-preserved-goal {𝓁}
+search-loop-i-preserved known =
+    let query = known.args.query.now in
+    let vectors = known.args.vectors.now in
+    let i = known.loop-i.i in
+    let old = known.loop-i.scores in
+    let score = known.dot_i8-score.result in
+    let (_, long, before) = known.loop-i.invariant in
+    let width : known.end.result - known.start.result ≡ length query =
+        omega (known.end.is, known.len-size.ensures.value) in
+    let from : known.start.result ≡ i * length query =
+        known.start.is ∙ ap (λ n. i * n) known.len-size.ensures.value in
+    let cut : known.index.result.now ≡ row (length query) vectors i =
+        known.index.ensures.value
+        ∙ drop-take known.start.result known.end.result vectors
+        ∙ ap (λ n. take n (drop known.start.result vectors)) width
+        ∙ ap (λ n. take (length query) (drop n vectors)) from in
+    let is_score : score ≡ nearness query vectors i = known.dot_i8-score.ensures.value ∙ ap (dot query) cut in
+    ( omega (known.i.is, known.loop-i-test.is)
+    , ap length known.push.ensures.value ∙ length-append old [ score ] ∙ omega (long, known.i.is)
+    , λ j below.
+        let cases : (j < i) ⊎ (j ≡ i) = omega (below, known.i.is) in
+        ap (λ l. at l j) known.push.ensures.value
+        ∙ elim cases [
+          | inl earlier ↦ get_or-append old [ score ] (pos 0) j (omega (earlier, long)) ∙ before j earlier
+          | inr last ↦
+              let none : j - length old ≡ 0 = omega (last, long) in
+              get_or-append_right old [ score ] (pos 0) j (omega (last, long))
+              ∙ ap (λ n. get_or [ score ] n (pos 0)) none
+              ∙ is_score
+              ∙ ap (nearness query vectors) (sym last)
+        ])

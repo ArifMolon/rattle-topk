@@ -2,8 +2,9 @@
 -- these pin the spec itself, whatever the code does.
 from RattleGenerated.Prelude use [], inl, inr, ℕ, ℤ, ◌<◌, ◌<ℤ◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
 from Rattle.core.specs.Lemmas.Auto use auto
-from Rattle.topk.specs use Before, Precedes, TopK, at, entry
-from RattleIntegers.Integer use pos
+from Rattle.topk.specs use TopK, at, dot, row
+from RattleIntegers.Integer use negsuc, pos
+from std.Path use refl
 
 -- Of 5, 9, 9, 7 the top 2 are items 1 and 2, in that order.
 pub accepts : TopK 2 4 (at [ pos 5, pos 9, pos 9, pos 7 ]) [ 1, 2 ]
@@ -36,3 +37,11 @@ refuses-twice top = grind (top.distinct 0 1 omega omega)
 
 pub refuses-stranger : TopK 2 1 (at [ pos 5 ]) [ 7 ] → ⊥
 refuses-stranger top = grind (top.valid 0 omega)
+
+-- 1 * 4 + 2 * -5 + 3 * 6 = 12
+pub multiplies : dot [ pos 1, pos 2, pos 3 ] [ pos 4, negsuc 4, pos 6 ] ≡ pos 12
+multiplies = refl
+
+-- Vector 1 of three with two numbers each
+pub picks-row : row 2 [ pos 1, pos 2, pos 3, pos 4, pos 5, pos 6 ] 1 ≡ [ pos 3, pos 4 ]
+picks-row = refl

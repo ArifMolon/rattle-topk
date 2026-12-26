@@ -56,3 +56,26 @@ pub fn dot_i8(a: &[i8], b: &[i8]) -> i64
     }
     total
 }
+
+/// The numbers of the `k` vectors with the largest inner products with `query`, best first. Between equal ones the
+/// lower number is first. `vectors` holds vectors as long as `query`, one after the other.
+#[total]
+pub fn search(query: &[i8], vectors: &[i8], k: usize) -> Vec<usize>
+    requires some { 0 < length query.now }
+    requires short { length query.now < 2 ^ 49 }
+    requires whole { length vectors.now % length query.now ≡ 0 }
+    ensures { specs.TopK k (length vectors.now / length query.now) (specs.nearness query.now vectors.now) result }
+{
+    let size = query.len();
+    let count = vectors.len() / size;
+    let mut scores: Vec<i64> = Vec::new();
+    let mut i = 0;
+    while i < count {
+        let start = i * size;
+        let end = start + size;
+        let score = dot_i8(query, &vectors[start..end]);
+        scores.push(score);
+        i += 1;
+    }
+    top_k(&scores, k)
+}

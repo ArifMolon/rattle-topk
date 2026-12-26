@@ -46,4 +46,15 @@ mutant one-short $lib 's/kept\.len\(\) > k/kept.len() >= k/'
 # Prefers the smaller score.
 mutant smallest $lib 's/\] < score \{/] > score {/'
 
+# Leaves out the last product, the first product, or a sign.
+mutant dot-short $lib 's/while i < a\.len\(\) \{/while i + 1 < a.len() {/'
+mutant dot-late $lib 's/(let mut total: i64 = 0;\n    let mut i =) 0;/$1 1;/'
+mutant dot-minus $lib 's/total \+= product;/total -= product;/'
+# Allows sums that may overflow.
+mutant dot-long $lib 's/(requires short \{ length a\.now < 2 \^) 49/$1 50/'
+# Reads each vector one number late, scores the first one each time, or returns too few.
+mutant search-late $lib 's/let start = i \* size;/let start = i * size + 1;/'
+mutant search-same $lib 's/&vectors\[start\.\.end\]/&vectors[0..size]/'
+mutant search-k $lib 's/top_k\(&scores, k\)/top_k(&scores, k \/ 2)/'
+
 exit $failed
