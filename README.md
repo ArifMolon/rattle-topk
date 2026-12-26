@@ -46,4 +46,6 @@ The whole crate is `#![total]`: every function ends and never panics. As in all 
 checks/mutants.sh   # breaks the code in 13 ways, and checks that the build refuses each
 ```
 
-`topk/proofs/Examples.antt` pins what `TopK` accepts and refuses on small lists.
+A refusal means "not proved by the proofs in the repo", not "proved wrong". A correct body can be refused too, when a handwritten proof no longer fits it.
+
+`topk/proofs/Examples.antt` pins what `TopK` accepts and refuses on small lists. It also shows what is wrong with two of the 13: `search-same` gives an answer that `TopK` refuses, and `search-late` reads past the end of the vectors.

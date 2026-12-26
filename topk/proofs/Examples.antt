@@ -1,6 +1,6 @@
 -- What `TopK` accepts and refuses, on small lists. A contract can be too weak and still prove, so
 -- these pin the spec itself, whatever the code does.
-from RattleGenerated.Prelude use [], inl, inr, ℕ, ℤ, ◌<◌, ◌<ℤ◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from RattleGenerated.Prelude use [], inl, inr, ℕ, ℤ, ◌*◌, ◌+◌, ◌<◌, ◌<ℤ◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from Rattle.core.specs.Lemmas.Auto use auto
 from Rattle.topk.specs use TopK, at, dot, nearness, row
 from RattleIntegers.Integer use negsuc, pos
@@ -87,5 +87,11 @@ pub picks-row : row 2 [ pos 1, pos 2, pos 3, pos 4, pos 5, pos 6 ] 1 ≡ [ pos 3
 picks-row = refl
 
 -- For the query 1, the vectors 5 and 9 have the scores 5 and 9, so vector 0 is not the nearest.
+-- `search-same` in checks/mutants.sh answers [ 0 ] here: it scores vector 0 each time, and the tie goes to the lower index.
 pub refuses-farther : TopK 1 2 (nearness [ pos 1 ] [ pos 5, pos 9 ]) [ 0 ] → ⊥
 refuses-farther top = grind (auto, top.best 1 omega (λ p below. grind) 0 omega)
+
+-- `search-late` in checks/mutants.sh has no answer to refute. It reads each vector one number late, so for the last
+-- of `i + 1` vectors, whatever their size, the slice ends past the end of `vectors`, which the slice's contract forbids.
+pub late-leaves : (size i : ℕ) → (i * size + 1) + size ≤ (i + 1) * size → ⊥
+late-leaves size i inside = grind

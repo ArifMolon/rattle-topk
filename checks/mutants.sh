@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Breaks the code on purpose, one way at a time, and checks that the build refuses each.
+# Refused means "not proved by the proofs in the repo", not "proved wrong": a correct body can be refused too,
+# when a handwritten proof no longer fits it.
 # It edits topk/ in place and restores it, so commit first. Output goes to .logs/mutant-NAME.log.
 set -u
 cd "$(dirname "$0")/.."
@@ -26,7 +28,7 @@ mutant() {
     local status=$?
     restore
     if [ $status -eq 1 ] && grep -q '^error' ".logs/mutant-$name.log"; then
-        echo "$name: refused (exit $status): $(grep -m1 '^error' ".logs/mutant-$name.log" | cut -c1-150)"
+        echo "$name: refused, not proved (exit $status): $(grep -m1 '^error' ".logs/mutant-$name.log" | cut -c1-150)"
     else
         echo "$name: NOT REFUSED (exit $status)"; failed=1
     fi
@@ -59,4 +61,5 @@ mutant search-k $lib 's/top_k\(&scores, k\)/top_k(&scores, k \/ 2)/'
 # Never ends.
 mutant forever $lib "s{        new \\+= 1;\n}{}"
 
+echo 'Refused means "not proved by the proofs in the repo", not "proved wrong".'
 exit $failed
