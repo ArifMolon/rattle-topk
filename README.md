@@ -10,9 +10,15 @@ The folder is a Bazel module of its own. It expects a checkout of `anthropics/ra
 
 ```sh
 bazel build //topk
+bazel test //topk:topk_test
 ```
 
-This proves every contract in `topk/src` and fails if a goal is open, so exit status 0 is the verdict. The first run also checks Rattle's logic and standard library, which took 3 minutes on 20 threads. Later runs take seconds.
+The check is both commands, each with exit status 0:
+
+- The build checks the proofs of every contract in `topk/src`, and fails if a goal is open. That alone is no verdict: `topk` is a library, and Rattle's [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) ("Unlinked libraries") says that a library that builds can still have a false contract.
+- The test carries the verdict. It links the library into a program that calls all three functions, verifies that whole program, and then runs it on a few inputs.
+
+The first build also checks Rattle's logic and standard library, which took 3 minutes on 20 threads. Later runs take seconds.
 
 While editing, `bazel run //topk:topk.dev` lists open goals. It gives no verdict.
 
@@ -37,8 +43,7 @@ The whole crate is `#![total]`: every function ends and never panics. As in all 
 ## Checks
 
 ```sh
-bazel test //topk:topk_test   # runs the compiled code on a few inputs
-checks/mutants.sh             # breaks the code in 13 ways, and checks that the build refuses each
+checks/mutants.sh   # breaks the code in 13 ways, and checks that the build refuses each
 ```
 
 `topk/proofs/Examples.antt` pins what `TopK` accepts and refuses on small lists.
