@@ -2,14 +2,18 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.topk.crate.needs use
+    dot_i8-loop-i-preserved-goal,
     place-in_bounds-scores-2-goal, place-loop-at-preserved-goal,
     place-returns-then-scores-score-clause-after-goal, top_k-loop-new-preserved-goal
+from Rattle.topk.crate.proofs.Dot use Small, Within, dot-next, sum-within
 from Rattle.topk.crate.proofs.Step use Kept, Place, inserted, inserted-length, read, step-fits, step-pops
-from Rattle.topk.specs use at, entry
-from RattleGenerated.Prelude use inl, inr, length, take, ℕ, ℤ, ◌+◌, ◌-◌, ◌<◌, ◌<ℤ◌, ◌≡◌, ◌≤◌, ◌≤ℤ◌, ◌⊎◌
+from Rattle.topk.specs use at, dot, entry
+from RattleGenerated.Prelude use
+    drop, inl, inr, length, take, ℕ, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌+◌, ◌-◌, ◌<◌, ◌<ℤ◌, ◌≡◌, ◌≤◌, ◌≤ℤ◌, ◌⊎◌
 from RattleIntegers.Integer use pos
 from std.Path use ap, subst, sym, ◌∙◌
 
+pub mod Dot
 pub mod Examples
 pub mod Step
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
@@ -82,3 +86,24 @@ top_k-loop-new-preserved known =
               subst (Kept known.args.k (new + 1) score) (sym (way.kept-is ∙ made))
                 (step-fits known.args.k new there score old was found (omega (count, way.if-len-k.is)))
         ]))
+
+pub dot_i8-loop-i-preserved {𝓁} : dot_i8-loop-i-preserved-goal {𝓁}
+dot_i8-loop-i-preserved known =
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let i = known.loop-i.i in
+    let x = known.element-a.value in
+    let y = known.element-b.value in
+    let small_x : Small x = grind (known.ranges-a.value) in
+    let small_y : Small y = grind (known.ranges-b.value) in
+    let sum : known.total.result ≡ known.loop-i.total +ℤ x *ℤ y =
+        known.total.is ∙ ap (λ p. known.loop-i.total +ℤ p) known.product.is in
+    let next : i + 1 ≡ known.i.result = sym known.i.is in
+    ( omega (known.i.is, known.loop-i-test.is, known.len.ensures.value)
+    , ap (λ t. t +ℤ dot (drop known.i.result a) (drop known.i.result b)) sum
+      ∙ ap (λ n. known.loop-i.total +ℤ x *ℤ y +ℤ dot (drop n a) (drop n b)) (sym next)
+      ∙ dot-next a b i known.loop-i.total x y known.element-a.is known.element-b.is
+      ∙ known.loop-i.invariant.1
+    , subst (λ n. Within n known.total.result) next
+        (subst (Within (i + 1)) (sym sum)
+          (sum-within i known.loop-i.total x y known.loop-i.invariant.2 small_x small_y)))

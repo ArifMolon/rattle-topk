@@ -1,10 +1,11 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.topk.crate.given use place-given, top_k-given
+from Rattle.topk.crate.given use dot_i8-given, place-given, top_k-given
 from Rattle.topk.crate.proofs.Step use Kept
-from Rattle.topk.specs use at, entry
-from RattleGenerated.Prelude use length, ℕ, ◌-◌, ◌<◌, ◌≤◌, ◌≤ℤ◌
+from Rattle.topk.crate.proofs.Dot use Within
+from Rattle.topk.specs use at, dot, entry
+from RattleGenerated.Prelude use drop, length, ℕ, ◌+ℤ◌, ◌-◌, ◌<◌, ◌≤◌, ◌≤ℤ◌, ◌≡◌
 
 abbrev pub place {𝓁} : place-given {𝓁, _}
 place = record {
@@ -18,4 +19,12 @@ top_k = record {
   loop-new = λ now. (now.new ≤ length now.scores.now)
       × Kept now.k now.new (at now.scores.now) now.kept;
   loop-new-measure = λ now. length now.scores - now.new;
+}
+
+abbrev pub dot_i8 {𝓁} : dot_i8-given {𝓁, _}
+dot_i8 = record {
+  loop-i = λ now. (now.i ≤ length now.a.now)
+      × (now.total +ℤ dot (drop now.i now.a.now) (drop now.i now.b.now) ≡ dot now.a.now now.b.now)
+      × Within now.i now.total;
+  loop-i-measure = λ now. length now.a - now.i;
 }

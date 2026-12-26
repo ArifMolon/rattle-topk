@@ -1,5 +1,6 @@
 -- What "the top k" means, however a score is computed.
-from RattleGenerated.Prelude use List, length, min, ℕ, ℤ, ◌<◌, ◌<ℤ◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from RattleGenerated.Prelude use
+    List, [], length, min, ℕ, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌<◌, ◌<ℤ◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
 from RattleIntegers.Integer use pos
 from native.List use get_or
 
@@ -33,3 +34,9 @@ pub record TopK (k count : ℕ) (score : ℕ → ℤ) (kept : List ℕ) : Type 0
 -- The score of item `i` in a list of scores. Each use has `i < length scores`.
 abbrev pub at : List ℤ → ℕ → ℤ
 at scores i = get_or scores i (pos 0)
+
+-- The inner product, the sum of the products of the numbers at the same place.
+abbrev pub dot : List ℤ → List ℤ → ℤ
+dot [] _ = pos 0
+dot (_ ∷ _) [] = pos 0
+dot (x ∷ xs) (y ∷ ys) = x *ℤ y +ℤ dot xs ys

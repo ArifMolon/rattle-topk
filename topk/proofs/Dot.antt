@@ -1,0 +1,51 @@
+-- The running sum of an inner product.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    List, Some, drop, length, min, ℕ, ℤ, ◌*ℤ◌, ◌*◌, ◌+ℤ◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Rattle.topk.specs use dot
+from RattleIntegers.Integer use negative_part, pos, positive_part
+from RattleIntegers.Proofs.Integer use
+    eq_of_parts, integers, negative_part-add, negative_part-mul, one_part_zero, positive_part-add,
+    positive_part-mul
+from native.List use get_elem?
+from native.Nat use mul-le-mul
+from std.Path use ap, sym, ◌∙◌
+
+-- The sum of `n` products of two `i8`s is at most `n * 2^14` away from 0.
+abbrev pub Within : ℕ → ℤ → Type 0
+Within n total = (positive_part total ≤ n * 16384) × (negative_part total ≤ n * 16384)
+
+-- An `i8` is at most 2^7 away from 0.
+abbrev pub Small : ℤ → Type 0
+Small x = (positive_part x ≤ 128) × (negative_part x ≤ 128)
+
+product-within : (x y : ℤ) → Small x → Small y → Within 1 (x *ℤ y)
+product-within x y small_x small_y =
+    let pp = mul-le-mul small_x.0 small_y.0 in
+    let nn = mul-le-mul small_x.1 small_y.1 in
+    let pn = mul-le-mul small_x.0 small_y.1 in
+    let np = mul-le-mul small_x.1 small_y.0 in
+    grind (positive_part-mul x y, negative_part-mul x y, one_part_zero x, one_part_zero y, pp, nn, pn, np)
+
+pub sum-within : (n : ℕ) (total x y : ℤ) → Within n total → Small x → Small y
+    → Within (n + 1) (total +ℤ x *ℤ y)
+sum-within n total x y before small_x small_y =
+    let one = product-within x y small_x small_y in
+    ( omega (positive_part-add total (x *ℤ y), before, one)
+    , omega (negative_part-add total (x *ℤ y), before, one))
+
+add-assoc : (a b c : ℤ) → a +ℤ b +ℤ c ≡ a +ℤ (b +ℤ c)
+add-assoc a b c = eq_of_parts (a +ℤ b +ℤ c) (a +ℤ (b +ℤ c))
+    (omega (positive_part-add (a +ℤ b) c, negative_part-add (a +ℤ b) c, positive_part-add a b, negative_part-add a b,
+      positive_part-add a (b +ℤ c), negative_part-add a (b +ℤ c), positive_part-add b c, negative_part-add b c,
+      one_part_zero a, one_part_zero b, one_part_zero c))
+
+-- One more product moves from what is left to the sum.
+pub dot-next : (a b : List ℤ) (i : ℕ) (total x y : ℤ) → get_elem? a i ≡ Some x → get_elem? b i ≡ Some y
+    → total +ℤ x *ℤ y +ℤ dot (drop (i + 1) a) (drop (i + 1) b) ≡ total +ℤ dot (drop i a) (drop i b)
+dot-next a b i total x y is_x is_y =
+    let rest = dot (drop (i + 1) a) (drop (i + 1) b) in
+    add-assoc total (x *ℤ y) rest
+    ∙ sym (ap (λ l. total +ℤ dot l (drop i b)) (drop_next a i is_x)
+        ∙ ap (λ l. total +ℤ dot (x ∷ drop (i + 1) a) l) (drop_next b i is_y))

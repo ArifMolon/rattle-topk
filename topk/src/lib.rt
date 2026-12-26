@@ -39,3 +39,20 @@ pub fn top_k(scores: &[i64], k: usize) -> Vec<usize>
     }
     kept
 }
+
+/// The inner product. No sum of fewer than 2^49 products of two `i8`s can overflow an `i64`, since each is at most 2^14.
+#[total]
+pub fn dot_i8(a: &[i8], b: &[i8]) -> i64
+    requires same_length { length a.now ≡ length b.now }
+    requires short { length a.now < 2 ^ 49 }
+    ensures { result ≡ specs.dot a.now b.now }
+{
+    let mut total: i64 = 0;
+    let mut i = 0;
+    while i < a.len() {
+        let product = a[i] as i64 * b[i] as i64;
+        total += product;
+        i += 1;
+    }
+    total
+}
