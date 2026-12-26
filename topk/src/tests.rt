@@ -1,0 +1,40 @@
+//! The proofs cover every input. These run the compiled code on a few.
+
+use super::{dot_i8, search, top_k};
+
+#[test]
+#[partial]
+fn ties_go_to_the_lower_index() {
+    let kept = top_k(&[5, 9, 9, 7], 3);
+    assert!(kept.len() == 3);
+    assert!(kept[0] == 1);
+    assert!(kept[1] == 2);
+    assert!(kept[2] == 3);
+}
+
+#[test]
+#[partial]
+fn k_may_be_zero_or_too_large() {
+    assert!(top_k(&[5, 9], 0).len() == 0);
+    assert!(top_k(&[], 3).len() == 0);
+    let all = top_k(&[-5, 9], 7);
+    assert!(all.len() == 2);
+    assert!(all[0] == 1);
+    assert!(all[1] == 0);
+}
+
+#[test]
+#[partial]
+fn multiplies_the_extremes() {
+    assert!(dot_i8(&[-128, 127, 1], &[-128, -128, 0]) == 128);
+}
+
+#[test]
+#[partial]
+fn finds_the_nearest_vectors() {
+    // The inner products are 10, -10 and 11.
+    let kept = search(&[1, 2], &[4, 3, -4, -3, 1, 5], 2);
+    assert!(kept.len() == 2);
+    assert!(kept[0] == 2);
+    assert!(kept[1] == 0);
+}

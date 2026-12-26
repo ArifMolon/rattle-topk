@@ -56,5 +56,7 @@ mutant dot-long $lib 's/(requires short \{ length a\.now < 2 \^) 49/$1 50/'
 mutant search-late $lib 's/let start = i \* size;/let start = i * size + 1;/'
 mutant search-same $lib 's/&vectors\[start\.\.end\]/&vectors[0..size]/'
 mutant search-k $lib 's/top_k\(&scores, k\)/top_k(&scores, k \/ 2)/'
+# Never ends.
+mutant forever $lib "s{        new \\+= 1;\n}{}"
 
 exit $failed

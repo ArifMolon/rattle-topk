@@ -1,0 +1,102 @@
+-- No other list is the top k, so `TopK` fixes the answer.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use List, length, ℕ, ℤ, ◌+◌, ◌<◌, ◌<ℤ◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌, inl, inr
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.topk.specs use Before, Precedes, TopK, entry
+from RattleIntegers.Integer use negative_part, positive_part
+from RattleIntegers.Proofs.Integer use eq_of_parts, parts_of_eq
+from native.List use ext_get_or
+from std.Path use ap, subst, sym, ◌∙◌
+
+one-way : (score : ℕ → ℤ) (i j : ℕ) → Precedes score i j → Precedes score j i → ⊥
+one-way score i j (inl more) (inl less) = omega (more.by_parts, less.by_parts)
+one-way score i j (inl more) (inr tie) = omega (more.by_parts, parts_of_eq (score j) (score i) tie.0)
+one-way score i j (inr tie) (inl less) = omega (less.by_parts, parts_of_eq (score i) (score j) tie.0)
+one-way score i j (inr tie) (inr other) = omega (tie.1, other.1)
+
+either-way : (score : ℕ → ℤ) (i j : ℕ) → i ≢ j → Precedes score i j ⊎ Precedes score j i
+either-way score i j differ =
+    let left = positive_part (score i) + negative_part (score j) in
+    let right = positive_part (score j) + negative_part (score i) in
+    let cases : (right < left) ⊎ ((left < right) ⊎ (left ≡ right)) = omega in
+    let order : (i < j) ⊎ ((j < i) ⊎ (i ≡ j)) = omega in
+    elim cases [
+      | inl more ↦ inl (inl (record { by_parts = more }))
+      | inr (inl less) ↦ inr (inl (record { by_parts = less }))
+      | inr (inr same) ↦
+          let tie = eq_of_parts (score i) (score j) same in
+          elim order [
+            | inl low ↦ inl (inr (tie, low))
+            | inr (inl high) ↦ inr (inr (sym tie, high))
+            | inr (inr equal) ↦ absurd (differ equal)
+          ]
+    ]
+
+-- Whether an item is among the first `n` entries
+look : (list : List ℕ) (i n : ℕ)
+    → ((p : ℕ) × (p < n) × (entry list p ≡ i)) ⊎ ((p : ℕ) → p < n → entry list p ≢ i)
+look list i zero = inr λ p below. absurd (omega below)
+look list i (suc n) = elim (same_or_not (entry list n) i) [
+  | inl here ↦ inl (n, omega, here)
+  | inr other ↦ elim (look list i n) [
+      | inl found ↦ inl (found.0, omega found.1, found.2)
+      | inr none ↦ inr λ p below same.
+          let cases : (p < n) ⊎ (p ≡ n) = omega below in
+          elim cases [
+            | inl low ↦ none p low same
+            | inr last ↦ other (ap (entry list) (sym last) ∙ same)
+          ]
+    ]
+]
+
+mod _ (k count : ℕ) (score : ℕ → ℤ) where
+  -- If two answers agree before place `p`, the first one's entry there can't come before the other's.
+  not-earlier : (a b : List ℕ) → TopK k count score a → TopK k count score b → (p : ℕ)
+      → p < length a → p < length b → ((q : ℕ) → q < p → entry a q ≡ entry b q)
+      → Precedes score (entry a p) (entry b p) → ⊥
+  not-earlier a b top_a top_b p in_a in_b agree first =
+      elim (look b (entry a p) (length b)) [
+        | inl (q, inside, found) ↦
+            let cases : (q < p) ⊎ ((q ≡ p) ⊎ (p < q)) = omega in
+            elim cases [
+              | inl low ↦ top_a.distinct q p low in_a (agree q low ∙ found)
+              | inr (inl here) ↦
+                  let same : entry b p ≡ entry a p = ap (entry b) (sym here) ∙ found in
+                  let self = subst (λ m. Precedes score (entry a p) m) same first in
+                  one-way score (entry a p) (entry a p) self self
+              | inr (inr high) ↦
+                  one-way score (entry a p) (entry b p) first
+                    (subst (λ m. Precedes score (entry b p) m) found (top_b.ordered p q high inside))
+            ]
+        | inr missing ↦
+            one-way score (entry a p) (entry b p) first
+              (top_b.best (entry a p) (top_a.valid p in_a) missing p in_b)
+      ]
+
+  agree-below : (a b : List ℕ) → TopK k count score a → TopK k count score b → (n : ℕ) → n ≤ length a
+      → (p : ℕ) → p < n → entry a p ≡ entry b p
+  agree-below a b top_a top_b zero _ p below = absurd (omega below)
+  agree-below a b top_a top_b (suc n) fits p below =
+      let earlier = agree-below a b top_a top_b n (omega fits) in
+      let cases : (p < n) ⊎ (p ≡ n) = omega below in
+      let long : length a ≡ length b = top_a.size ∙ sym top_b.size in
+      elim cases [
+        | inl low ↦ earlier p low
+        | inr last ↦ elim (same_or_not (entry a p) (entry b p)) [
+            | inl same ↦ same
+            | inr differ ↦
+                let agree : (q : ℕ) → q < p → entry a q ≡ entry b q = λ q low. earlier q (omega (low, last)) in
+                let in_a : p < length a = omega (last, fits) in
+                let in_b : p < length b = omega (in_a, long) in
+                elim (either-way score (entry a p) (entry b p) differ) [
+                  | inl first ↦ absurd (not-earlier a b top_a top_b p in_a in_b agree first)
+                  | inr second ↦
+                      absurd (not-earlier b a top_b top_a p in_b in_a (λ q low. sym (agree q low)) second)
+                ]
+          ]
+      ]
+
+  pub unique : (a b : List ℕ) → TopK k count score a → TopK k count score b → a ≡ b
+  unique a b top_a top_b =
+      ext_get_or 0 a b (top_a.size ∙ sym top_b.size)
+        (agree-below a b top_a top_b (length a) (omega))
