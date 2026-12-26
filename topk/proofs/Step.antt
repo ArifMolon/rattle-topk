@@ -1,0 +1,271 @@
+-- Adding one item to the top k of those before it.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    List, [], cond, drop, false, inl, inr, length, max, min, refl, take, true, ℕ, ℤ, ◌++◌, ◌+◌, ◌-◌, ◌<◌,
+    ◌<ℤ◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.topk.specs use Before, Precedes, TopK, entry
+from RattleIntegers.Proofs.Integer use integers
+from native.List use
+    get_or, get_or-append, get_or-append_right, get_or-drop, get_or-take, length-append, length-drop,
+    length-take, length-take_of_le
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- While fewer than k are kept, nothing is left out.
+pub record Kept (k count : ℕ) (score : ℕ → ℤ) (kept : List ℕ) : Type 0 where
+  pub top : TopK k count score kept
+  pub full : (i : ℕ) → i < count → ((p : ℕ) → p < length kept → entry kept p ≢ i) → length kept ≡ k
+
+-- Where the item `new` goes.
+pub record Place (new place : ℕ) (score : ℕ → ℤ) (kept : List ℕ) : Type 0 where
+  pub inside : place ≤ length kept
+  pub before : (p : ℕ) → p < place → score new ≤ℤ score (entry kept p)
+  pub after : place < length kept → score (entry kept place) <ℤ score new
+
+abbrev pub inserted : ℕ → ℕ → List ℕ → List ℕ
+inserted new place kept = take place kept ++ new ∷ drop place kept
+
+pub inserted-length : (new place : ℕ) (kept : List ℕ) → place ≤ length kept
+    → length (inserted new place kept) ≡ length kept + 1
+inserted-length new place kept inside =
+    omega (length-append (take place kept) (new ∷ drop place kept), length-take_of_le place kept inside,
+      length-drop place kept)
+
+pub entry-before : (new place : ℕ) (kept : List ℕ) (p : ℕ) → place ≤ length kept → p < place
+    → entry (inserted new place kept) p ≡ entry kept p
+entry-before new place kept p inside below =
+    let long = length-take_of_le place kept inside in
+    get_or-append (take place kept) (new ∷ drop place kept) 0 p (omega (long, below))
+    ∙ get_or-take place kept p 0 below
+
+pub entry-at : (new place : ℕ) (kept : List ℕ) → place ≤ length kept
+    → entry (inserted new place kept) place ≡ new
+entry-at new place kept inside =
+    let long = length-take_of_le place kept inside in
+    let none : place - length (take place kept) ≡ 0 = omega long in
+    get_or-append_right (take place kept) (new ∷ drop place kept) 0 place (omega long)
+    ∙ ap (λ n. get_or (new ∷ drop place kept) n 0) none
+
+pub entry-after : (new place : ℕ) (kept : List ℕ) (p : ℕ) → place ≤ length kept → place ≤ p
+    → entry (inserted new place kept) (suc p) ≡ entry kept p
+entry-after new place kept p inside above =
+    let long = length-take_of_le place kept inside in
+    let left : suc p - length (take place kept) ≡ suc (p - place) = omega (long, above) in
+    let back : place + (p - place) ≡ p = omega above in
+    get_or-append_right (take place kept) (new ∷ drop place kept) 0 (suc p) (omega (long, above))
+    ∙ ap (λ n. get_or (new ∷ drop place kept) n 0) left
+    ∙ get_or-drop place kept (p - place) 0
+    ∙ ap (λ n. get_or kept n 0) back
+
+-- Each place of the new list is before, at or after the new item's.
+pub data Side (new place : ℕ) (kept : List ℕ) (p : ℕ) : Type 0 where
+  is_before : p < place → entry (inserted new place kept) p ≡ entry kept p → Side new place kept p
+  is_at : p ≡ place → entry (inserted new place kept) p ≡ new → Side new place kept p
+  is_after : (q : ℕ) → p ≡ suc q → place ≤ q → entry (inserted new place kept) p ≡ entry kept q
+      → Side new place kept p
+
+pub side : (new place : ℕ) (kept : List ℕ) (p : ℕ) → place ≤ length kept → Side new place kept p
+side new place kept p inside =
+    let cases : (p < place) ⊎ ((p ≡ place) ⊎ (place < p)) = omega in
+    elim cases [
+      | inl below ↦ is_before below (entry-before new place kept p inside below)
+      | inr (inl same) ↦
+          is_at same (ap (entry (inserted new place kept)) same ∙ entry-at new place kept inside)
+      | inr (inr above) ↦
+          let next : p ≡ suc (p - 1) = omega above in
+          is_after (p - 1) next (omega above)
+            (ap (entry (inserted new place kept)) next
+              ∙ entry-after new place kept (p - 1) inside (omega above))
+    ]
+
+-- The order on scores.
+lt-of-le-lt : (a b c : ℤ) → a ≤ℤ b → b <ℤ c → a <ℤ c
+lt-of-le-lt a b c low high = record { by_parts = omega (low.by_parts, high.by_parts) }
+
+le-before : (a b : ℤ) (i j : ℕ) → a ≤ℤ b → i < j → Before b i a j
+le-before a b i j low first = grind (integers, low.by_parts)
+
+before-le : (a b : ℤ) (i j : ℕ) → Before a i b j → b ≤ℤ a
+before-le a b i j (inl more) = record { by_parts = omega more.by_parts }
+before-le a b i j (inr same) = record { by_parts = grind (integers, same.0) }
+
+first-before : (a b c : ℤ) (i j : ℕ) → b <ℤ a → c ≤ℤ b → Before a i c j
+first-before a b c i j high low = inl (lt-of-le-lt c b a low high)
+mod _ (k count place : ℕ) (score : ℕ → ℤ) (kept : List ℕ) (was : Kept k count score kept)
+    (found : Place count place score kept) where
+  abbrev more : List ℕ
+  more = inserted count place kept
+
+  long : length more ≡ length kept + 1
+  long = inserted-length count place kept found.inside
+
+  more-valid : (p : ℕ) → p < length more → entry more p < count + 1
+  more-valid p below = elim (side count place kept p found.inside) [
+    | is_before low same ↦ omega (same, was.top.valid p (omega (low, found.inside)))
+    | is_at _ same ↦ omega same
+    | is_after q next high same ↦ omega (same, was.top.valid q (omega (next, below, long)))
+  ]
+
+  -- Those from the new item's place on have a lower score.
+  lower : (q : ℕ) → place ≤ q → q < length kept → score (entry kept q) <ℤ score count
+  lower q high below =
+      let first = found.after (omega (high, below)) in
+      let cases : (place ≡ q) ⊎ (place < q) = omega high in
+      elim cases [
+        | inl same ↦ subst (λ n. score (entry kept n) <ℤ score count) same first
+        | inr past ↦
+            lt-of-le-lt (score (entry kept q)) (score (entry kept place)) (score count)
+              (before-le (score (entry kept place)) (score (entry kept q)) (entry kept place) (entry kept q)
+                (was.top.ordered place q past below))
+              first
+      ]
+
+  more-ordered : (p q : ℕ) → p < q → q < length more → Precedes score (entry more p) (entry more q)
+  more-ordered p q less below =
+      let goal : (i j : ℕ) → entry more p ≡ i → entry more q ≡ j → Precedes score i j
+              → Precedes score (entry more p) (entry more q) =
+          λ i j is_i is_j holds.
+            subst (λ m. Precedes score m (entry more q)) (sym is_i)
+              (subst (λ m. Precedes score i m) (sym is_j) holds) in
+      elim (side count place kept p found.inside) [
+        | is_before low same ↦ elim (side count place kept q found.inside) [
+            | is_before low' same' ↦ goal (entry kept p) (entry kept q) same same'
+                (was.top.ordered p q less (omega (low', found.inside)))
+            | is_at _ same' ↦ goal (entry kept p) count same same'
+                (le-before (score count) (score (entry kept p)) (entry kept p) count (found.before p low)
+                  (was.top.valid p (omega (low, found.inside))))
+            | is_after r next' high' same' ↦ goal (entry kept p) (entry kept r) same same'
+                (was.top.ordered p r (omega (low, high')) (omega (next', below, long)))
+          ]
+        | is_at here same ↦ elim (side count place kept q found.inside) [
+            | is_before low' _ ↦ absurd (omega (low', here, less))
+            | is_at here' _ ↦ absurd (omega (here', here, less))
+            | is_after r next' high' same' ↦ goal count (entry kept r) same same'
+                (inl (lower r high' (omega (next', below, long))))
+          ]
+        | is_after s next high same ↦ elim (side count place kept q found.inside) [
+            | is_before low' _ ↦ absurd (omega (low', next, high, less))
+            | is_at here' _ ↦ absurd (omega (here', next, high, less))
+            | is_after r next' _ same' ↦ goal (entry kept s) (entry kept r) same same'
+                (was.top.ordered s r (omega (next, next', less)) (omega (next', below, long)))
+          ]
+      ]
+
+  -- An old item that isn't in the new list wasn't in the old one.
+  not-kept : (i : ℕ) → ((p : ℕ) → p < length more → entry more p ≢ i)
+      → (p : ℕ) → p < length kept → entry kept p ≢ i
+  not-kept i out p below same =
+      let cases : (p < place) ⊎ (place ≤ p) = omega in
+      elim cases [
+        | inl low ↦ out p (omega (below, long)) (entry-before count place kept p found.inside low ∙ same)
+        | inr high ↦ out (suc p) (omega (below, long)) (entry-after count place kept p found.inside high ∙ same)
+      ]
+
+  -- An old item that was left out comes after the first k of the new list.
+  more-best : (i : ℕ) → i < count → ((p : ℕ) → p < length kept → entry kept p ≢ i)
+      → (p : ℕ) → p < length more → p < k → Precedes score (entry more p) i
+  more-best i old out p below small =
+      let all = was.full i old out in
+      let goal : (j : ℕ) → entry more p ≡ j → Precedes score j i → Precedes score (entry more p) i =
+          λ j is_j holds. subst (λ m. Precedes score m i) (sym is_j) holds in
+      elim (side count place kept p found.inside) [
+        | is_before low same ↦ goal (entry kept p) same (was.top.best i old out p (omega (low, found.inside)))
+        | is_at here same ↦
+            let inside : place < length kept = omega (here, small, all) in
+            goal count same
+              (first-before (score count) (score (entry kept place)) (score i) count i (found.after inside)
+                (before-le (score (entry kept place)) (score i) (entry kept place) i
+                  (was.top.best i old out place inside)))
+        | is_after q next _ same ↦
+            goal (entry kept q) same (was.top.best i old out q (omega (next, below, long)))
+      ]
+
+  distinct-of : (l : List ℕ)
+      → ((p q : ℕ) → p < q → q < length l → Precedes score (entry l p) (entry l q))
+      → (p q : ℕ) → p < q → q < length l → entry l p ≢ entry l q
+  distinct-of l order p q less below same =
+      elim (order p q less below) [
+        | inl higher ↦
+            let self = subst (λ m. score (entry l q) <ℤ score m) same higher in
+            omega self.by_parts
+        | inr tie ↦ omega (tie.1, same)
+      ]
+
+  -- All fit.
+  pub step-fits : length (inserted count place kept) ≤ k → Kept k (count + 1) score (inserted count place kept)
+  step-fits fits =
+      let all : length kept ≡ count = omega (long, fits, was.top.size) in
+      let nothing : (i : ℕ) → i < count + 1 → ((p : ℕ) → p < length more → entry more p ≢ i) → ⊥ =
+          λ i below out.
+            let cases : (i ≡ count) ⊎ (i < count) = omega below in
+            elim cases [
+              | inl new ↦ out place (omega (long, found.inside)) (entry-at count place kept found.inside ∙ sym new)
+              | inr old ↦ omega (was.full i old (not-kept i out), long, fits)
+            ] in
+      record {
+        top = record {
+          size = omega (long, all, fits);
+          valid = more-valid;
+          distinct = distinct-of more more-ordered;
+          ordered = more-ordered;
+          best = λ i below out. absurd (nothing i below out);
+        };
+        full = λ i below out. absurd (nothing i below out);
+      }
+
+  -- One is too many, so the last goes.
+  pub step-pops : length kept ≡ k → Kept k (count + 1) score (take k (inserted count place kept))
+  step-pops all =
+      let short : length (take k more) ≡ k = length-take_of_le k more (omega (long, all)) in
+      let stays : (p : ℕ) → p < k → entry (take k more) p ≡ entry more p =
+          λ p below. get_or-take k more p 0 below in
+      let order : (p q : ℕ) → p < q → q < length (take k more)
+              → Precedes score (entry (take k more) p) (entry (take k more) q) =
+          λ p q less below.
+            subst (λ m. Precedes score m (entry (take k more) q)) (sym (stays p (omega (less, below, short))))
+              (subst (λ m. Precedes score (entry more p) m) (sym (stays q (omega (below, short))))
+                (more-ordered p q less (omega (below, short, long, all)))) in
+      record {
+        top = record {
+          size = omega (short, all, was.top.size);
+          valid = λ p below. omega (stays p (omega (below, short)), more-valid p (omega (below, short, long, all)));
+          distinct = distinct-of (take k more) order;
+          ordered = order;
+          best = λ i below out p inside.
+            let small : p < k = omega (inside, short) in
+            let to_goal : Precedes score (entry more p) i → Precedes score (entry (take k more) p) i =
+                subst (λ m. Precedes score m i) (sym (stays p small)) in
+            elim (same_or_not (entry more k) i) [
+              | inl popped ↦ to_goal
+                  (subst (λ m. Precedes score (entry more p) m) popped (more-ordered p k small (omega (long, all))))
+              | inr other ↦
+                  let gone : (q : ℕ) → q < length more → entry more q ≢ i =
+                      λ q q_below same.
+                        let cases : (q < k) ⊎ (q ≡ k) = omega (q_below, long, all) in
+                        elim cases [
+                          | inl q_small ↦ out q (omega (q_small, short)) (stays q q_small ∙ same)
+                          | inr q_last ↦ other (ap (entry more) (sym q_last) ∙ same)
+                        ] in
+                  let cases : (i ≡ count) ⊎ (i < count) = omega below in
+                  elim cases [
+                    | inl new ↦ absurd (gone place (omega (long, found.inside))
+                        (entry-at count place kept found.inside ∙ sym new))
+                    | inr old ↦ to_goal (more-best i old (not-kept i gone) p (omega (small, long, all)) small)
+                  ]
+            ];
+        };
+        full = λ _ _ _. short;
+      }
+
+pub start : (k : ℕ) (score : ℕ → ℤ) → Kept k 0 score []
+start k score = record {
+  top = record {
+    size = omega;
+    valid = λ p below. absurd (omega below);
+    distinct = λ p q _ below. absurd (omega below);
+    ordered = λ p q _ below. absurd (omega below);
+    best = λ i below. absurd (omega below);
+  };
+  full = λ i below. absurd (omega below);
+}

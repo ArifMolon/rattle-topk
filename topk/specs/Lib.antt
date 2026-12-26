@@ -1,5 +1,35 @@
-from RattleGenerated.Prelude use ℕ, ℤ, ◌<◌, ◌<ℤ◌, ◌≡◌, ◌⊎◌
+-- What "the top k" means, however a score is computed.
+from RattleGenerated.Prelude use List, length, min, ℕ, ℤ, ◌<◌, ◌<ℤ◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from RattleIntegers.Integer use pos
+from native.List use get_or
 
--- The item at `i` with score `a` comes before the item at `j` with score `b`.
+-- The item at `i` with score `a` comes before the item at `j` with score `b`: the larger score is
+-- first, and between equal scores the lower index is.
 abbrev pub Before : ℤ → ℕ → ℤ → ℕ → Type 0
 Before a i b j = (b <ℤ a) ⊎ ((a ≡ b) × (i < j))
+
+-- The same for two items of a collection, where item `i` has the score `score i`.
+abbrev pub Precedes : (ℕ → ℤ) → ℕ → ℕ → Type 0
+Precedes score i j = Before (score i) i (score j) j
+
+-- The entry at place `p` of a list of indices. Each use below has `p < length kept`, so the 0 is never seen.
+abbrev pub entry : List ℕ → ℕ → ℕ
+entry kept p = get_or kept p 0
+
+-- `kept` is the top k of the items 0, 1, .., count - 1.
+pub record TopK (k count : ℕ) (score : ℕ → ℤ) (kept : List ℕ) : Type 0 where
+  -- It has min(k, count) entries.
+  pub size : length kept ≡ min k count
+  -- Each is the index of an item.
+  pub valid : (p : ℕ) → p < length kept → entry kept p < count
+  -- No index appears twice.
+  pub distinct : (p q : ℕ) → p < q → q < length kept → entry kept p ≢ entry kept q
+  -- They are in order.
+  pub ordered : (p q : ℕ) → p < q → q < length kept → Precedes score (entry kept p) (entry kept q)
+  -- Each one kept comes before each item left out.
+  pub best : (i : ℕ) → i < count → ((p : ℕ) → p < length kept → entry kept p ≢ i)
+      → (p : ℕ) → p < length kept → Precedes score (entry kept p) i
+
+-- The score of item `i` in a list of scores. Each use has `i < length scores`.
+abbrev pub at : List ℤ → ℕ → ℤ
+at scores i = get_or scores i (pos 0)
